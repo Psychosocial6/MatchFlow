@@ -2,6 +2,7 @@ package ru.matchflow.dto;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.AssertTrue;
 
 public record ApplicationRequest(
         @Positive
@@ -10,6 +11,9 @@ public record ApplicationRequest(
         @Positive
         Integer userId,
         @Positive
-        Integer teamId
+        Integer teamId,
+        @NotNull
+        @AssertTrue(message = "Accept the tournament regulations before applying")
+        Boolean regulationsAccepted
 ) {
 }

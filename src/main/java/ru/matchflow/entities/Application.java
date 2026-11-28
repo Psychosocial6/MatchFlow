@@ -24,7 +24,7 @@ import java.time.LocalDateTime;
 @Setter
 @Getter
 @Entity
-@Table(name = "applications")
+@Table(name = "tournament_applications")
 public class Application {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

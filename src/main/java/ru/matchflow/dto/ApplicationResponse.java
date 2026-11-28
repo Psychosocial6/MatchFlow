@@ -8,8 +8,12 @@ public record ApplicationResponse(
         Integer id,
         Integer tournamentId,
         Integer userId,
-        Integer teamId, //TODO: return tournament, user, team info if needed
+        Integer teamId,
         Application.Status status,
-        LocalDateTime creationDate
+        LocalDateTime creationDate,
+        String participantName,
+        String teamName,
+        String teamTag,
+        boolean canWithdraw
 ) {
 }

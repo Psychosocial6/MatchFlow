@@ -15,7 +15,7 @@ import lombok.Setter;
 @Setter
 @Getter
 @Entity
-@Table(name = "sport")
+@Table(name = "sports")
 public class Sport {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

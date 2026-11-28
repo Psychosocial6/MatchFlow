@@ -100,7 +100,9 @@ public class Tournament {
 
     @PrePersist
     private void prePersist() {
-        status = Status.DRAFT;
+        if (status == null) {
+            status = Status.DRAFT;
+        }
     }
 
     public enum ParticipationType {
