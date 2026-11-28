@@ -8,7 +8,6 @@ import org.hibernate.validator.constraints.Length;
 import java.util.Set;
 
 public record TeamRequest(
-        @NotNull
         @Positive
         Integer captainId,
         @NotNull
@@ -18,6 +17,6 @@ public record TeamRequest(
         @Length(min = 2, max = 10)
         String tag,
         @NotNull
-        Set<Integer> membersId
+        Set<@NotNull @Positive Integer> membersId
 ) {
 }

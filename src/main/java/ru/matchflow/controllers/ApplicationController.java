@@ -5,79 +5,52 @@ import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import ru.matchflow.dto.ApplicationRequest;
 import ru.matchflow.dto.ApplicationResponse;
 import ru.matchflow.services.ApplicationService;
+import static ru.matchflow.security.CurrentUser.id;
 
 @Validated
 @RequiredArgsConstructor
 @RestController
 @RequestMapping("/api/applications")
 public class ApplicationController {
+    private final ApplicationService applicationService;
 
-    public final ApplicationService applicationService;
-
-    //TODO: get applications with sorting, filtering and paging\
-
-    @GetMapping("/{id}")
-    public ResponseEntity<ApplicationResponse> getApplicationById(
-            @Positive
-            @PathVariable
-            Integer id
-    ) {
-        ApplicationResponse response = applicationService.getApplicationById(id);
-        return ResponseEntity.ok(response);
+    @GetMapping("/{applicationId}")
+    public ApplicationResponse getApplicationById(@AuthenticationPrincipal Jwt principal,
+                                                  @Positive @PathVariable Integer applicationId) {
+        return applicationService.getApplicationById(id(principal), applicationId);
     }
 
     @PostMapping
-    public ResponseEntity<ApplicationResponse> createApplication(
-            @Valid
-            @RequestBody
-            ApplicationRequest request
-    ) {
-        ApplicationResponse response = applicationService.createApplication(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    public ResponseEntity<ApplicationResponse> createApplication(@AuthenticationPrincipal Jwt principal,
+                                                                 @Valid @RequestBody ApplicationRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(applicationService.createApplication(id(principal), request));
     }
 
-    @PostMapping("/{id}/approve")
-    public ResponseEntity<Void> approveApplication(
-            @PathVariable
-            @Positive
-            Integer id
-    ) {
-        applicationService.approveApplication(id);
+    @PostMapping("/{applicationId}/approve")
+    public ResponseEntity<Void> approveApplication(@AuthenticationPrincipal Jwt principal,
+                                                   @Positive @PathVariable Integer applicationId) {
+        applicationService.approveApplication(id(principal), applicationId);
         return ResponseEntity.ok().build();
     }
 
-    @PostMapping("/{id}/reject")
-    public ResponseEntity<Void> rejectApplication(
-            @PathVariable
-            @Positive
-            Integer id
-    ) {
-        applicationService.rejectApplication(id);
+    @PostMapping("/{applicationId}/reject")
+    public ResponseEntity<Void> rejectApplication(@AuthenticationPrincipal Jwt principal,
+                                                  @Positive @PathVariable Integer applicationId) {
+        applicationService.rejectApplication(id(principal), applicationId);
         return ResponseEntity.ok().build();
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteApplication(
-            @PathVariable
-            @Positive
-            Integer id,
-            @RequestParam
-            @Positive
-            Integer userId
-    ) {
-        applicationService.deleteApplication(id, userId);
-        return ResponseEntity.ok().build();
+    @DeleteMapping("/{applicationId}")
+    public ResponseEntity<Void> deleteApplication(@AuthenticationPrincipal Jwt principal,
+                                                  @Positive @PathVariable Integer applicationId) {
+        applicationService.deleteApplication(applicationId, id(principal));
+        return ResponseEntity.noContent().build();
     }
 }

@@ -35,8 +35,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/register",
                                 "/api/auth/resend-verification", "/api/auth/vk/attempts",
                                 "/api/auth/vk/login", "/api/auth/vk/register").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/auth-lab/app.js",
-                                "/auth-lab/style.css", "/api/auth/verify-email", "/api/auth/vk/config").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/verify-email", "/api/auth/vk/config").permitAll()
                         .anyRequest().hasAnyRole(UserRole.ADMIN.name(), UserRole.USER.name()))
                 .oauth2ResourceServer(server -> server.jwt(jwt ->
                         jwt.jwtAuthenticationConverter(jwtService.authenticationConverter())));

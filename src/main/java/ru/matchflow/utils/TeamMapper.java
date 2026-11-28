@@ -11,7 +11,7 @@ public class TeamMapper {
                 team.getId(),
                 team.getCaptain().getId(),
                 team.getName(),
-                team.getName(),
+                team.getTag(),
                 team.getCreationDate()
         );
     }

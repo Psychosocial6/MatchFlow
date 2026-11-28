@@ -11,36 +11,35 @@ import ru.matchflow.exceptions.custom.UserNotFoundException;
 import ru.matchflow.repositories.TeamRepository;
 import ru.matchflow.repositories.UserRepository;
 import ru.matchflow.utils.TeamMapper;
-
+import ru.matchflow.validators.TeamValidator;
 import java.util.HashSet;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class TeamService {
-
     private final TeamRepository teamRepository;
     private final UserRepository userRepository;
     private final TeamMapper teamMapper;
+    private final TeamValidator teamValidator;
+
+    @Transactional(readOnly = true)
+    public List<TeamResponse> getCaptainTeams(int userId) {
+        return teamRepository.findAllByCaptainIdOrderByNameAsc(userId).stream().map(teamMapper::fromEntity).toList();
+    }
 
     @Transactional
-    public TeamResponse createTeam(TeamRequest request) {
+    public TeamResponse createTeam(int userId, TeamRequest request) {
+        teamValidator.validateCreation(userId, request);
+        UserAccount captain = resolveUser(userId);
         HashSet<UserAccount> members = new HashSet<>();
-        for (Integer id : request.membersId()) {
-            members.add(resolveUser(id));
-        }
-        Team team = new Team(
-            resolveUser(request.captainId()),
-            request.name(),
-            request.tag(),
-            members
-        );
+        members.add(captain);
+        for (Integer memberId : request.membersId()) members.add(resolveUser(memberId));
+        Team team = new Team(captain, request.name().trim(), request.tag(), members);
         return teamMapper.fromEntity(teamRepository.save(team));
     }
 
-    //TODO: add update/delete if needed
-
     private UserAccount resolveUser(Integer id) {
-        return userRepository.findById(id)
-                .orElseThrow(() -> new UserNotFoundException("User not found"));
+        return userRepository.findById(id).orElseThrow(() -> new UserNotFoundException("User not found"));
     }
 }

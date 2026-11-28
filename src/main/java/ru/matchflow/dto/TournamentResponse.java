@@ -17,6 +17,13 @@ public record TournamentResponse(
         LocalDateTime regEndDate,
         LocalDateTime startDate,
         LocalDateTime endDate,
-        int maxParticipants
+        int maxParticipants,
+        String sportName,
+        String organizerName,
+        long applicationCount,
+        long approvedParticipants,
+        boolean organizer,
+        boolean canEdit,
+        boolean registrationOpen
 ) {
 }
