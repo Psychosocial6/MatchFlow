@@ -10,11 +10,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.*;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -23,33 +23,32 @@ import java.util.Set;
 @Getter
 @Setter
 @Builder
-@AllArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @NoArgsConstructor
 public class Team {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "captain_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
     private UserAccount captain;
-
-    @Column(nullable = false)
+    @Column(name = "name", nullable = false)
     private String name;
-
-    @Column(length = 10)
+    @Column(name = "tag", length = 10)
     private String tag;
-
-    @Builder.Default
     @Column(name = "creation_date", nullable = false)
-    private LocalDateTime creationDate = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
-
+    private LocalDateTime creationDate;
+    @ManyToMany(fetch = FetchType.LAZY)
     @Builder.Default
-    @ManyToMany
     @JoinTable(
             name = "team_members",
             joinColumns = @JoinColumn(name = "team_id", nullable = false),
             inverseJoinColumns = @JoinColumn(name = "user_id", nullable = false)
     )
     private Set<UserAccount> members = new HashSet<>();
+
+    @PrePersist
+    private void prePersist() {
+        creationDate = LocalDateTime.now();
+    }
 }

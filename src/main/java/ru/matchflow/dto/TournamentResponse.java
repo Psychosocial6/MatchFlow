@@ -1,11 +1,9 @@
 package ru.matchflow.dto;
 
-import lombok.Builder;
 import ru.matchflow.entities.Tournament;
 
 import java.time.LocalDateTime;
 
-@Builder
 public record TournamentResponse(
         int id,
         int adminId,
@@ -19,23 +17,13 @@ public record TournamentResponse(
         LocalDateTime regEndDate,
         LocalDateTime startDate,
         LocalDateTime endDate,
-        int maxParticipants
+        int maxParticipants,
+        String sportName,
+        String organizerName,
+        long applicationCount,
+        long approvedParticipants,
+        boolean organizer,
+        boolean canEdit,
+        boolean registrationOpen
 ) {
-    public static TournamentResponse fromEntity(Tournament tournament) {
-        return builder()
-                .id(tournament.getId())
-                .adminId(tournament.getAdminId())
-                .sportId(tournament.getSportId())
-                .title(tournament.getTitle())
-                .regulations(tournament.getRegulations())
-                .participationType(tournament.getParticipationType())
-                .format(tournament.getFormat())
-                .status(tournament.getStatus())
-                .regStartDate(tournament.getRegStartDate())
-                .regEndDate(tournament.getRegEndDate())
-                .startDate(tournament.getStartDate())
-                .endDate(tournament.getEndDate())
-                .maxParticipants(tournament.getMaxParticipants())
-                .build();
-    }
 }

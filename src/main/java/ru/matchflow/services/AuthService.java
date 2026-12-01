@@ -80,10 +80,17 @@ public class AuthService {
 
     public LoginResponse login(LoginRequest request) {
         validatePasswordLength(request.password());
+        boolean usesEmail = request.email() != null && !request.email().isBlank();
+        boolean usesUsername = request.username() != null && !request.username().isBlank();
+        if (usesEmail == usesUsername) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide either an email or a username");
+        }
+        String username = usesEmail ? userRepository.findByEmail(request.email())
+                .map(UserAccount::getUsername).orElse("") : request.username();
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
-                    UsernamePasswordAuthenticationToken.unauthenticated(request.username(), request.password()));
+                    UsernamePasswordAuthenticationToken.unauthenticated(username, request.password()));
         } catch (BadCredentialsException ignored) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
         }
@@ -103,7 +110,7 @@ public class AuthService {
         return RegistrationResponse.fromEntity(savedUser);
     }
 
-    private static void validatePasswordLength(String password) {
+    static void validatePasswordLength(String password) {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at most 72 bytes");
         }

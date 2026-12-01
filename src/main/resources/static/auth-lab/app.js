@@ -3,12 +3,11 @@ const mailpitUrl = "http://localhost:8025/";
 const vkSdkUrl = "https://cdn.jsdelivr.net/npm/@vkid/sdk@2.6.1/dist-sdk/umd/index.js";
 let sdkLoad;
 
-async function api(path, { body, token } = {}) {
-    const headers = { Accept: "application/json, application/problem+json" };
+async function api(path, { body, method = body === undefined ? "GET" : "POST" } = {}) {
+    const headers = { Accept: "application/json, application/problem+json", "X-MatchFlow-Session": "cookie" };
     if (body) headers["Content-Type"] = "application/json";
-    if (token) headers.Authorization = "Bearer " + token;
     const response = await fetch(path, {
-        method: body ? "POST" : "GET",
+        method,
         headers,
         body: body ? JSON.stringify(body) : undefined,
         cache: "no-store"
@@ -85,21 +84,21 @@ function EmailPanel({ onLogin, onVerification, suggestedEmail }) {
     async function submit(event) {
         event.preventDefault();
         const fields = new FormData(event.currentTarget);
-        const body = { username: fields.get("username").trim(), password: fields.get("password") };
-        if (register) body.email = fields.get("email").trim();
+        const body = { email: fields.get("email").trim(), password: fields.get("password") };
+        if (register) body.username = fields.get("username").trim();
         setBusy(true);
         setError(null);
         try {
             if (register) {
                 const account = await api("/api/auth/register", { body });
-                onVerification(account.email, "Проверь письмо в Mailpit. После подтверждения войди по имени и паролю.");
+                onVerification(account.email, "Подтверди адрес по ссылке из письма и войди по email.");
                 setRegister(false);
             } else {
-                const login = await api("/api/auth/login", { body });
-                await onLogin(login, "Вход по имени и паролю выполнен.");
+                await api("/api/auth/login", { body });
+                await onLogin("Вход по email выполнен.");
             }
         } catch (failure) {
-            setError(register || failure.status !== 401 ? failure.message : "Проверь имя, пароль и подтверждение email.");
+            setError(register || failure.status !== 401 ? failure.message : "Проверь email, пароль и подтверждение адреса.");
         } finally {
             setBusy(false);
         }
@@ -131,8 +130,8 @@ function EmailPanel({ onLogin, onVerification, suggestedEmail }) {
                 onClick: () => { setRegister(false); setError(null); }
             }, "Вход")),
         h("form", { className: "stack", key: String(register), onSubmit: submit },
-            h(Field, { label: "Имя пользователя", name: "username", autoComplete: "username", maxLength: 255 }),
-            register && h(Field, { label: "Email", name: "email", type: "email", autoComplete: "email", maxLength: 255 }),
+            register && h(Field, { label: "Имя пользователя", name: "username", autoComplete: "nickname", maxLength: 255 }),
+            h(Field, { label: "Email", name: "email", type: "email", autoComplete: "email", maxLength: 255, defaultValue: suggestedEmail }),
             h(Field, {
                 label: "Пароль", name: "password", type: "password", maxLength: 72,
                 autoComplete: register ? "new-password" : "current-password"
@@ -147,7 +146,8 @@ function EmailPanel({ onLogin, onVerification, suggestedEmail }) {
                     maxLength: 255, key: suggestedEmail, defaultValue: suggestedEmail
                 }),
                 h("button", { className: "action secondary", disabled: resending }, "Отправить"),
-                h(Note, { notice: resendNotice }))));
+                h(Note, { notice: resendNotice }))),
+        h("details", null, h("summary", null, "Забыл пароль"), h(ResetPassword)));
 }
 
 function VkRegistrationForm({ ticket, onRegistered, onCancel }) {
@@ -160,13 +160,13 @@ function VkRegistrationForm({ ticket, onRegistered, onCancel }) {
         setBusy(true);
         setError(null);
         try {
-            const login = await api("/api/auth/vk/register", {
+            await api("/api/auth/vk/register", {
                 body: {
                     registrationTicket: ticket,
                     username: fields.get("username").trim()
                 }
             });
-            await onRegistered(login);
+            await onRegistered();
         } catch (failure) {
             setError(failure.status === 409
                 ? "Имя уже занято или VK ID привязан. Выбери другое имя или начни вход заново."
@@ -191,7 +191,7 @@ function VkPanel({ session, onLogin, onLinked }) {
     const [retry, setRetry] = useState(0);
     const [note, setNote] = useState(null);
     const widgetHost = useRef(null);
-    const token = session?.token;
+    const signedIn = Boolean(session);
     const linked = session?.account.vkLinked;
 
     useEffect(() => {
@@ -220,8 +220,7 @@ function VkPanel({ session, onLogin, onLinked }) {
             const sdk = await loadVkSdk();
             if (!active) return;
             await api("/api/auth/vk/attempts", {
-                token,
-                body: { state: pkce.state, codeChallenge: pkce.codeChallenge, link: Boolean(token) }
+                body: { state: pkce.state, codeChallenge: pkce.codeChallenge, link: signedIn }
             });
             if (!active) return;
             sdk.Config.init({
@@ -243,7 +242,6 @@ function VkPanel({ session, onLogin, onLinked }) {
                 try {
                     if (payload?.state !== pkce.state) throw new Error("Попытка входа устарела. Начни заново.");
                     const result = await api("/api/auth/vk/login", {
-                        token,
                         body: {
                             code: payload.code,
                             deviceId: payload.device_id,
@@ -255,9 +253,9 @@ function VkPanel({ session, onLogin, onLinked }) {
                     container.replaceChildren();
                     setNote(null);
                     if (result.status === "SIGNED_IN") {
-                        await onLogin(result.login, "Вход через VK ID выполнен.");
+                        await onLogin("Вход через VK ID выполнен.");
                     } else if (result.status === "LINKED") {
-                        await onLinked(token);
+                        await onLinked();
                     } else if (result.status === "REGISTRATION_REQUIRED") {
                         setTicket(result.registrationTicket);
                     }
@@ -281,7 +279,7 @@ function VkPanel({ session, onLogin, onLinked }) {
             widget?.close();
             container?.replaceChildren();
         };
-    }, [config, linked, ticket, token, retry, onLogin, onLinked]);
+    }, [config, linked, ticket, signedIn, retry, onLogin, onLinked]);
 
     function restart() {
         setTicket(null);
@@ -297,7 +295,7 @@ function VkPanel({ session, onLogin, onLinked }) {
         config?.configured && linked && h("p", { className: "status success" },
             "VK ID привязан. Выйди из MatchFlow, чтобы проверить вход через One Tap."),
         config?.configured && !linked && !ticket && h(Fragment, null,
-            h("p", { className: "muted" }, token
+            h("p", { className: "muted" }, signedIn
                 ? "Нажми One Tap, чтобы привязать VK к текущему аккаунту."
                 : "Вход или регистрация через One Tap."),
             h("div", { ref: widgetHost, className: "vk-widget" }),
@@ -305,16 +303,16 @@ function VkPanel({ session, onLogin, onLinked }) {
         ticket && h(VkRegistrationForm, {
             ticket,
             onCancel: restart,
-            onRegistered: async login => {
-                await onLogin(login, "Аккаунт VK создан. Вход выполнен.");
+            onRegistered: async () => {
+                await onLogin("Аккаунт VK создан. Вход выполнен.");
                 setTicket(null);
             }
         }),
         h(Note, { notice: note }));
 }
 
-function AccountPanel({ session, onLogout, onNotice }) {
-    const { account, token } = session;
+function AccountPanel({ session, onLogout, onUpdated }) {
+    const { account } = session;
     const fields = [
         ["Пользователь", account.username + " · #" + account.id],
         ["Email", account.email ?? "—"],
@@ -322,39 +320,40 @@ function AccountPanel({ session, onLogout, onNotice }) {
         ["VK ID", account.vkLinked ? "Привязан" : "Доступна привязка"]
     ];
 
-    async function copyToken() {
-        try {
-            await navigator.clipboard.writeText(token);
-            onNotice({ kind: "success", message: "JWT MatchFlow скопирован." });
-        } catch {
-            onNotice({ kind: "error", message: "Браузер не разрешил копирование." });
-        }
-    }
-
     return h("section", { className: "panel account across" },
-        h("h2", null, "Текущий аккаунт"),
+        h("h2", null, "Личный кабинет"),
+        account.avatarUrl && h("img", { className: "avatar", src: account.avatarUrl, alt: "", referrerPolicy: "no-referrer" }),
         h("dl", null, fields.map(([label, value]) => h("div", { key: label },
             h("dt", null, label), h("dd", null, value)))),
-        h("div", { className: "actions" },
-            h("button", { className: "action secondary", onClick: copyToken }, "Скопировать JWT"),
-            h("button", { className: "action", onClick: onLogout }, "Выйти")));
+        h(ProfileActivity, { account, onUpdated }),
+        h("button", { className: "action secondary", onClick: onLogout }, "Выйти"));
 }
 
 function App() {
     const [session, setSession] = useState(null);
     const [notice, setNotice] = useState(null);
     const [email, setEmail] = useState("");
+    const [resetToken, setResetToken] = useState(() => new URLSearchParams(location.search).get("resetToken"));
+    const [section, setSection] = useState(resetToken ? "account" : "tournaments");
 
-    const onLogin = useCallback(async (login, message) => {
-        const token = login.accessToken;
-        const account = await api("/api/auth/me", { token });
-        setSession({ token, account });
+    useEffect(() => {
+        let mounted = true;
+        api("/api/auth/me").then(account => { if (mounted) setSession({ account }); }).catch(error => {
+            if (mounted && error.status !== 401) setNotice({ kind: "error", message: error.message });
+        });
+        return () => { mounted = false; };
+    }, []);
+
+    const onLogin = useCallback(async message => {
+        const account = await api("/api/auth/me");
+        setSession({ account });
+        setSection("tournaments");
         setNotice({ kind: "success", message });
     }, []);
 
-    const onLinked = useCallback(async token => {
-        const account = await api("/api/auth/me", { token });
-        setSession(current => current?.token === token ? { token, account } : current);
+    const onLinked = useCallback(async () => {
+        const account = await api("/api/auth/me");
+        setSession(current => current ? { account } : current);
         setNotice({ kind: "success", message: "VK ID привязан к аккаунту MatchFlow." });
     }, []);
 
@@ -366,20 +365,40 @@ function App() {
     return h(Fragment, null,
         h("header", { className: "topbar" },
             h("span", { className: "brand" }, "MatchFlow"),
-            h("a", { href: mailpitUrl, target: "_blank", rel: "noreferrer" }, "Открыть Mailpit ↗")),
+            h("nav", { className: "tabs", "aria-label": "Основные разделы" },
+                h("button", { type: "button", "aria-pressed": section === "tournaments",
+                    onClick: () => setSection("tournaments") }, "Турниры"),
+                h("button", { type: "button", "aria-pressed": section === "account",
+                    onClick: () => setSection("account") }, session ? session.account.username : "Войти"))),
         h("main", null,
-            h("div", { className: "heading" },
-                h("h1", null, "Проверка входа"),
-                h("p", null, "Регистрация и вход через email или VK ID.")),
             notice && h("div", { className: "across" }, h(Note, { notice })),
-            h("div", { className: "grid" },
-                h(EmailPanel, { onLogin, onVerification, suggestedEmail: email }),
-                h(VkPanel, { session, onLogin, onLinked })),
-            session && h(AccountPanel, {
-                session,
-                onNotice: setNotice,
-                onLogout: () => { setSession(null); setNotice(null); }
-            })));
+            section === "tournaments" ? h(TournamentWorkspace, { session }) :
+                h(Fragment, null,
+                    h("div", { className: "heading" }, h("h1", null, session ? "Аккаунт" : "Вход в MatchFlow")),
+                    resetToken && h("section", { className: "panel across" },
+                        h("h2", null, "Новый пароль"), h(ResetPassword, { resetToken, onComplete: () => {
+                            history.replaceState(null, "", location.pathname);
+                            setResetToken(null);
+                            setNotice({ kind: "success", message: "Пароль обновлён. Теперь можно войти." });
+                        } })),
+                    session && h(AccountPanel, {
+                        session,
+                        onUpdated: account => setSession(current => current && { ...current, account }),
+                        onLogout: async () => {
+                            try {
+                                await api("/api/auth/logout", { method: "POST" });
+                                setSession(null);
+                                setNotice(null);
+                            } catch (error) {
+                                setNotice({ kind: "error", message: error.message });
+                            }
+                        }
+                    }),
+                    h("div", { className: "grid" },
+                        !session && h(EmailPanel, { onLogin, onVerification, suggestedEmail: email }),
+                        h(VkPanel, { session, onLogin, onLinked })),
+                    !session && location.hostname === "localhost" && h("p", { className: "across" },
+                        h("a", { href: mailpitUrl, target: "_blank", rel: "noreferrer" }, "Открыть Mailpit ↗")))));
 }
 
 const root = document.getElementById("root");

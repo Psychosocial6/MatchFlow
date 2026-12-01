@@ -15,6 +15,7 @@ import java.time.Duration;
 public record EmailVerificationProperties(
         @NotBlank @Email String from,
         @NotNull URI verificationUrl,
+        @NotNull URI passwordResetUrl,
         @NotNull @DurationMin(seconds = 1) Duration tokenTtl,
         @NotNull @DurationMin(seconds = 1) Duration resendInterval
 ) {

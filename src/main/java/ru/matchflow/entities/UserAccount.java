@@ -29,6 +29,9 @@ public class UserAccount {
 
     private String email;
 
+    @Column(name = "avatar_url")
+    private String avatarUrl;
+
     @Column(name = "password")
     private String passwordHash;
 

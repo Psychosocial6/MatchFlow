@@ -30,6 +30,9 @@ public record JwtProperties(
     }
 
     private static SecretKey signingKey(byte[] key, String algorithm, int minBytes) {
+        if (key.length < minBytes) {
+            throw new IllegalArgumentException("AUTH_JWT_SECRET is too short for " + algorithm);
+        }
         return new SecretKeySpec(key, algorithm);
     }
 
